@@ -14,6 +14,11 @@ const userRoutes = require('./routes/userRoutes'); //#jebna l'api mte3na
 const aiRoutes = require('./routes/aiRoutes');
 
 const app = express(); //#sna3na menha instance
+// S9: Configuration du proxy pour le Rate Limiting sur Render
+if (process.env.RENDER === 'true') {
+    app.set('trust proxy', 1);
+}
+
 const PORT = process.env.PORT || 3000;
 
 //créer API traja3 lel client (te5ou lpath (ch de caractère) , w chnoua bech ta3mal (fonction cllback = chnoua yssir ki nediw lel get heki)) ===> traja3li liste
