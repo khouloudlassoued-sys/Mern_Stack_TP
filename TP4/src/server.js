@@ -1,15 +1,17 @@
 // [S4] Chargement des variables d'environnement EN PREMIER
 const path = require('path');
 const dotenv = require('dotenv');
-// __dirname = TP3/src → '..' remonte vers TP3 → TP3/.env
+// __dirname = TP4/src → '..' remonte vers TP4 → TP4/.env
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
 const express = require('express'); //#jebna express
-const cors = require('cors');            // ← AJOUT : import du middleware CORS
+const cors = require('cors'); // ← AJOUT : import du middleware CORS
+const mongoose = require('mongoose'); // [S9] pour vérifier la connexion MongoDB
 const connectDB = require('./config/db'); // [S4] corrigé : db.js est dans src/config/
 
 const articleRoutes = require('./routes/articleRoutes'); //#jebna l'api mte3na
-const userRoutes = require('./routes/userRoutes');       //#jebna l'api mte3na
+const userRoutes = require('./routes/userRoutes'); //#jebna l'api mte3na
+const aiRoutes = require('./routes/aiRoutes');
 
 const app = express(); //#sna3na menha instance
 const PORT = process.env.PORT || 3000;
@@ -19,7 +21,23 @@ const PORT = process.env.PORT || 3000;
 //puis nlanci serveur
 //fct callback aandha 2 parametre : req (request) w res (response) => ki yjini request n7otou fi req w ki n7eb njawb n7otou fi res
 
-app.use(cors({ origin: ['http://localhost:5173', 'http://127.0.0.1:5173'] }));
+// [S9] CORS dynamique : autoriser le frontend local et celui de production
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ||
+  'http://localhost:5173,http://127.0.0.1:5173'
+).split(',').map(origin => origin.trim());
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Autoriser les requêtes sans origine (Postman, curl...)
+    // ou provenant d'un frontend autorisé
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Origine non autorisée'));
+    }
+  }
+}));
 
 //9olnelou ki tetlanca ektebli : ' serveur dispo ' =>  backticks + &{ } ya3ni => chyaffichiha variable ``
 
@@ -30,9 +48,21 @@ app.get('/', (req, res) => {
   res.json({ message: "API du Blog - Serveur Modulaire Opérationnel (SoC)" });
 });
 
+// [S9] Health Check : vérifier l'état du serveur et de MongoDB
+app.get('/api/health', (req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+
+  res.status(connected ? 200 : 503).json({
+    status: connected ? 'OK' : 'ERROR',
+    database: connected ? 'connected' : 'disconnected',
+    uptime: process.uptime()
+  });
+});
+
 //9oulou ay haja tabda b /api/articles emchi l articleRoutes.js
 app.use('/api/articles', articleRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Connexion asynchrone à MongoDB puis démarrage de l'écoute
 (async () => {
